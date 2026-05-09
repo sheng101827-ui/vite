@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>项目统计管理系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    .data-table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    .data-table th {
+      background: linear-gradient(135deg, #0891b2, #0d9488);
+      color: white;
+      padding: 12px 16px;
+      text-align: center;
+      font-weight: 500;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 13px;
+      text-align: center;
+    }
+    .data-table tbody tr:hover {
+      background: #f0fdfa;
+    }
+
+    .stat-card {
+      background: linear-gradient(135deg, var(--from), var(--to));
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -20%;
+      width: 100px;
+      height: 100px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 50%;
+    }
+
+    .scroll-container::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scroll-container::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 3px;
+    }
+    .scroll-container::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 3px;
+    }
+    .scroll-container::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+
+    .btn {
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-edit {
+      background: #3b82f6;
+      color: white;
+    }
+    .btn-edit:hover {
+      background: #2563eb;
+    }
+    .btn-detail {
+      background: #14b8a6;
+      color: white;
+    }
+    .btn-detail:hover {
+      background: #0d9488;
+    }
+    .btn-delete {
+      background: #ef4444;
+      color: white;
+    }
+    .btn-delete:hover {
+      background: #dc2626;
+    }
+
+    .tag {
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .modal {
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s;
+    }
+    .modal.show {
+      opacity: 1;
+      visibility: visible;
+    }
+    .modal .modal-content {
+      transform: scale(0.9);
+      transition: all 0.3s;
+    }
+    .modal.show .modal-content {
+      transform: scale(1);
+    }
+
+    .type-tab {
+      transition: all 0.2s;
+    }
+    .type-tab.active {
+      background: #0d9488;
+      color: white;
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- ========== 顶部标题 ========== -->
+  <header class="bg-gradient-to-r from-teal-600 to-cyan-600 text-white py-4 px-6 shadow-lg">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <h1 class="text-xl font-bold flex items-center gap-3">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        项目统计管理系统
+      </h1>
+      <div class="text-sm text-teal-100">
+        数据更新时间：2024-01-15 10:30:00
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-6">
+
+    <!-- ========== 统计面板 ========== -->
+    <section class="mb-6">
+      <!-- 项目类型切换 -->
+      <div class="flex gap-2 mb-5">
+        <button class="type-tab active px-6 py-2 rounded-lg font-medium bg-gray-200 text-gray-600" data-type="all">
+          全部项目
+        </button>
+        <button class="type-tab px-6 py-2 rounded-lg font-medium bg-gray-200 text-gray-600" data-type="bu">
+          部级项目
+        </button>
+        <button class="type-tab px-6 py-2 rounded-lg font-medium bg-gray-200 text-gray-600" data-type="sheng">
+          省级项目
+        </button>
+        <button class="type-tab px-6 py-2 rounded-lg font-medium bg-gray-200 text-gray-600" data-type="shi">
+          市级项目
+        </button>
+      </div>
+
+      <!-- 统计卡片 -->
+      <div class="grid grid-cols-4 gap-5 mb-5">
+        <div class="stat-card rounded-xl p-5 text-white" style="--from:#0d9488; --to:#14b8a6;">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-teal-100 text-sm">备案总投资</p>
+              <p class="text-3xl font-bold mt-1">2,847<span class="text-lg ml-1">亿元</span></p>
+            </div>
+            <div class="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+          </div>
+          <p class="text-teal-100 text-xs mt-3">同比 ↑ 12.5%</p>
+        </div>
+
+        <div class="stat-card rounded-xl p-5 text-white" style="--from:#0891b2; --to:#06b6d4;">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-cyan-100 text-sm">项目建设规模</p>
+              <p class="text-3xl font-bold mt-1">186<span class="text-lg ml-1">万亩</span></p>
+            </div>
+            <div class="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+          </div>
+          <p class="text-cyan-100 text-xs mt-3">涉及 23 个区县</p>
+        </div>
+
+        <div class="stat-card rounded-xl p-5 text-white" style="--from:#059669; --to:#10b981;">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-emerald-100 text-sm">已投入资金</p>
+              <p class="text-3xl font-bold mt-1">1,523<span class="text-lg ml-1">亿元</span></p>
+            </div>
+            <div class="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+          </div>
+          <p class="text-emerald-100 text-xs mt-3">其中社会资本：892 亿元</p>
+        </div>
+
+        <div class="stat-card rounded-xl p-5 text-white" style="--from:#d97706; --to:#f59e0b;">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-amber-100 text-sm">项目开工率</p>
+              <p class="text-3xl font-bold mt-1">87.3<span class="text-lg ml-1">%</span></p>
+            </div>
+            <div class="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+              </svg>
+            </div>
+          </div>
+          <p class="text-amber-100 text-xs mt-3">实际投入：1,456 亿元</p>
+        </div>
+      </div>
+
+      <!-- 指标统计 -->
+      <div class="grid grid-cols-2 gap-5">
+        <div class="bg-white rounded-xl p-5 shadow-sm">
+          <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+            <span class="w-2 h-5 bg-teal-500 rounded-full"></span>
+            产生指标统计
+          </h3>
+          <div class="h-48" id="indicatorsChart"></div>
+        </div>
+        <div class="bg-white rounded-xl p-5 shadow-sm">
+          <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+            <span class="w-2 h-5 bg-cyan-500 rounded-full"></span>
+            项目阶段分布
+          </h3>
+          <div class="h-48" id="stageChart"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 查询区域 ========== -->
+    <section class="bg-white rounded-xl shadow-sm p-5 mb-6">
+      <div class="grid grid-cols-4 gap-4 items-end">
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-2">项目名称</label>
+          <input 
+            type="text" 
+            id="searchName"
+            class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none transition-colors"
+            placeholder="请输入项目名称关键词"
+          >
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-2">所属区域</label>
+          <select 
+            id="searchRegion"
+            class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none transition-colors"
+          >
+            <option value="">全部区域</option>
+            <option value="北京市">北京市</option>
+            <option value="上海市">上海市</option>
+            <option value="广东省">广东省</option>
+            <option value="江苏省">江苏省</option>
+            <option value="浙江省">浙江省</option>
+            <option value="山东省">山东省</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-600 mb-2">项目阶段</label>
+          <select 
+            id="searchStage"
+            class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none transition-colors"
+          >
+            <option value="">全部阶段</option>
+            <option value="前期准备">前期准备</option>
+            <option value="立项审批">立项审批</option>
+            <option value="工程招标">工程招标</option>
+            <option value="施工建设">施工建设</option>
+            <option value="竣工验收">竣工验收</option>
+          </select>
+        </div>
+        <div class="flex gap-2">
+          <button id="searchBtn" class="bg-teal-600 text-white px-5 py-2.5 rounded-lg hover:bg-teal-700 transition-colors flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            查询
+          </button>
+          <button id="resetBtn" class="bg-gray-500 text-white px-5 py-2.5 rounded-lg hover:bg-gray-600 transition-colors flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            重置
+          </button>
+          <button id="newBtn" class="bg-blue-600 text-white px-5 py-2.5 rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+            </svg>
+            新建
+          </button>
+          <button id="exportBtn" class="bg-orange-500 text-white px-5 py-2.5 rounded-lg hover:bg-orange-600 transition-colors flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            导出
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 项目列表 ========== -->
+    <section class="bg-white rounded-xl shadow-sm overflow-hidden">
+      <div class="p-5 border-b border-gray-100 flex items-center justify-between">
+        <h3 class="font-semibold text-gray-800 flex items-center gap-2">
+          <svg class="w-5 h-5 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+          </svg>
+          项目列表
+        </h3>
+        <span class="text-sm text-gray-500">共 <span class="text-teal-600 font-bold" id="totalCount">0</span> 条记录</span>
+      </div>
+      
+      <div class="scroll-container overflow-x-auto">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th width="60">序号</th>
+              <th width="120">项目编号</th>
+              <th>项目名称</th>
+              <th width="120">预计总投资</th>
+              <th width="120">整治总规模</th>
+              <th width="100">所属区域</th>
+              <th width="100">项目阶段</th>
+              <th width="100">项目状态</th>
+              <th width="100">预警状态</th>
+              <th width="180">操作</th>
+            </tr>
+          </thead>
+          <tbody id="projectTableBody">
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 分页 -->
+      <div class="p-5 border-t border-gray-100 flex items-center justify-between">
+        <div class="text-sm text-gray-500 paging-info">
+          显示第 1-10 条
+        </div>
+        <div class="flex gap-2">
+          <button class="page-btn px-3 py-1.5 border border-gray-200 rounded text-sm hover:bg-gray-50 disabled:opacity-50" onclick="goPage(currentPage-1)" disabled>上一页</button>
+          <button class="page-btn px-3 py-1.5 bg-teal-600 text-white rounded text-sm" onclick="goPage(1)">1</button>
+          <button class="page-btn px-3 py-1.5 border border-gray-200 rounded text-sm hover:bg-gray-50" onclick="goPage(2)">2</button>
+          <button class="page-btn px-3 py-1.5 border border-gray-200 rounded text-sm hover:bg-gray-50" onclick="goPage(3)">3</button>
+          <button class="page-btn px-3 py-1.5 border border-gray-200 rounded text-sm hover:bg-gray-50" onclick="goPage(currentPage+1)">下一页</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========== 详情/编辑弹窗 ========== -->
+  <div id="detailModal" class="modal fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div class="modal-content bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] overflow-auto">
+      <div class="p-6 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white">
+        <h3 class="text-lg font-semibold text-gray-800" id="modalTitle">项目详情</h3>
+        <button id="closeModal" class="text-gray-400 hover:text-gray-600">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div class="p-6" id="detailContent">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentPage = 1;
+    const totalPages = 3;
+    
+    const projectData = [
+      { id: 1, code: 'XM20240001', name: '北京市朝阳区土地整治示范项目', investment: 156, scale: 12.5, region: '北京市', stage: '施工建设', status: '正常', warning: '正常' },
+      { id: 2, code: 'XM20240002', name: '上海市浦东新区生态修复工程', investment: 238, scale: 18.2, region: '上海市', stage: '竣工验收', status: '正常', warning: '正常' },
+      { id: 3, code: 'XM20240003', name: '广东省珠三角耕地保护项目', investment: 312, scale: 25.6, region: '广东省', stage: '施工建设', status: '正常', warning: '预警' },
+      { id: 4, code: 'XM20240004', name: '江苏省苏南地区国土综合整治', investment: 189, scale: 15.3, region: '江苏省', stage: '工程招标', status: '暂停', warning: '告警' },
+      { id: 5, code: 'XM20240005', name: '浙江省杭州市郊农田建设项目', investment: 98, scale: 8.7, region: '浙江省', stage: '前期准备', status: '正常', warning: '正常' },
+      { id: 6, code: 'XM20240006', name: '山东省青岛西海岸生态项目', investment: 275, scale: 22.1, region: '山东省', stage: '立项审批', status: '正常', warning: '正常' },
+      { id: 7, code: 'XM20240007', name: '四川省成都平原土地整理项目', investment: 145, scale: 11.8, region: '四川省', stage: '施工建设', status: '正常', warning: '正常' },
+      { id: 8, code: 'XM20240008', name: '湖北省武汉城市圈生态修复', investment: 203, scale: 16.9, region: '湖北省', stage: '施工建设', status: '延期', warning: '预警' },
+      { id: 9, code: 'XM20240009', name: '河南省中原城市群耕地保护工程', investment: 167, scale: 14.2, region: '河南省', stage: '竣工验收', status: '正常', warning: '正常' },
+      { id: 10, code: 'XM20240010', name: '陕西省关中平原国土整治项目', investment: 122, scale: 9.8, region: '陕西省', stage: '前期准备', status: '正常', warning: '正常' },
+    ];
+
+    function getStageTag(stage) {
+      const stageMap = {
+        '前期准备': 'bg-gray-100 text-gray-600',
+        '立项审批': 'bg-blue-100 text-blue-600',
+        '工程招标': 'bg-purple-100 text-purple-600',
+        '施工建设': 'bg-orange-100 text-orange-600',
+        '竣工验收': 'bg-green-100 text-green-600',
+      };
+      return stageMap[stage] || 'bg-gray-100 text-gray-600';
+    }
+
+    function getStatusTag(status) {
+      const statusMap = {
+        '正常': 'bg-green-100 text-green-600',
+        '暂停': 'bg-yellow-100 text-yellow-600',
+        '延期': 'bg-red-100 text-red-600',
+      };
+      return statusMap[status] || 'bg-gray-100 text-gray-600';
+    }
+
+    function getWarningTag(warning) {
+      const warningMap = {
+        '正常': 'bg-green-100 text-green-600',
+        '预警': 'bg-yellow-100 text-yellow-600',
+        '告警': 'bg-red-100 text-red-600',
+      };
+      return warningMap[warning] || 'bg-gray-100 text-gray-600';
+    }
+
+    function renderTable(data) {
+      const tbody = document.getElementById('projectTableBody');
+      const start = (currentPage - 1) * 10;
+      const end = Math.min(start + 10, data.length);
+      const pageData = data.slice(start, end);
+      
+      tbody.innerHTML = pageData.map((item, index) => `
+        <tr>
+          <td>${start + index + 1}</td>
+          <td class="font-mono text-teal-600">${item.code}</td>
+          <td class="text-left font-medium">${item.name}</td>
+          <td>${item.investment} 亿元</td>
+          <td>${item.scale} 万亩</td>
+          <td>${item.region}</td>
+          <td><span class="tag ${getStageTag(item.stage)}">${item.stage}</span></td>
+          <td><span class="tag ${getStatusTag(item.status)}">${item.status}</span></td>
+          <td><span class="tag ${getWarningTag(item.warning)}">${item.warning}</span></td>
+          <td>
+            <div class="flex gap-1.5 justify-center">
+              <button class="btn btn-edit" onclick="editProject(${item.id})">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                </svg>
+                编辑
+              </button>
+              <button class="btn btn-detail" onclick="showDetail(${item.id})">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                </svg>
+                详情
+              </button>
+              <button class="btn btn-delete" onclick="deleteProject(${item.id})">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+                删除
+              </button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+      
+      document.getElementById('totalCount').textContent = data.length;
+    }
+
+    function showDetail(id) {
+      const project = projectData.find(p => p.id === id);
+      const modal = document.getElementById('detailModal');
+      const title = document.getElementById('modalTitle');
+      const content = document.getElementById('detailContent');
+      
+      title.textContent = '项目详情';
+      content.innerHTML = `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div class="bg-gray-50 rounded-lg p-4">
+              <p class="text-sm text-gray-500 mb-1">项目编号</p>
+              <p class="font-semibold text-teal-600">${project.code}</p>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-4">
+              <p class="text-sm text-gray-500 mb-1">项目名称</p>
+              <p class="font-semibold">${project.name}</p>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-4">
+              <p class="text-sm text-gray-500 mb-1">预计总投资</p>
+              <p class="font-semibold text-2xl text-teal-600">${project.investment} <span class="text-base text-gray-600">亿元</span></p>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-4">
+              <p class="text-sm text-gray-500 mb-1">整治总规模</p>
+              <p class="font-semibold text-2xl text-cyan-600">${project.scale} <span class="text-base text-gray-600">万亩</span></p>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-4">
+              <p class="text-sm text-gray-500 mb-1">所属区域</p>
+              <p class="font-semibold">${project.region}</p>
+            </div>
+            <div class="bg-gray-50 rounded-lg p-4">
+              <p class="text-sm text-gray-500 mb-1">项目阶段</p>
+              <p><span class="tag ${getStageTag(project.stage)}">${project.stage}</span></p>
+            </div>
+          </div>
+          <div class="border-t pt-4">
+            <p class="text-sm text-gray-500 mb-2">项目状态</p>
+            <div class="flex gap-4">
+              <span class="tag ${getStatusTag(project.status)}">项目状态：${project.status}</span>
+              <span class="tag ${getWarningTag(project.warning)}">预警状态：${project.warning}</span>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      modal.classList.add('show');
+    }
+
+    function editProject(id) {
+      const project = projectData.find(p => p.id === id);
+      const modal = document.getElementById('detailModal');
+      const title = document.getElementById('modalTitle');
+      const content = document.getElementById('detailContent');
+      
+      title.textContent = '编辑项目';
+      content.innerHTML = `
+        <form id="editForm" class="space-y-4">
+          <input type="hidden" id="editId" value="${project.id}">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-2">项目编号</label>
+              <input type="text" id="editCode" value="${project.code}" class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-2">所属区域</label>
+              <select id="editRegion" class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none">
+                <option value="北京市" ${project.region === '北京市' ? 'selected' : ''}>北京市</option>
+                <option value="上海市" ${project.region === '上海市' ? 'selected' : ''}>上海市</option>
+                <option value="广东省" ${project.region === '广东省' ? 'selected' : ''}>广东省</option>
+                <option value="江苏省" ${project.region === '江苏省' ? 'selected' : ''}>江苏省</option>
+                <option value="浙江省" ${project.region === '浙江省' ? 'selected' : ''}>浙江省</option>
+                <option value="山东省" ${project.region === '山东省' ? 'selected' : ''}>山东省</option>
+                <option value="四川省" ${project.region === '四川省' ? 'selected' : ''}>四川省</option>
+                <option value="湖北省" ${project.region === '湖北省' ? 'selected' : ''}>湖北省</option>
+                <option value="河南省" ${project.region === '河南省' ? 'selected' : ''}>河南省</option>
+                <option value="陕西省" ${project.region === '陕西省' ? 'selected' : ''}>陕西省</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-600 mb-2">项目名称</label>
+            <input type="text" id="editName" value="${project.name}" class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none">
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-2">预计总投资（亿元）</label>
+              <input type="number" id="editInvestment" value="${project.investment}" class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-2">整治总规模（万亩）</label>
+              <input type="number" step="0.1" id="editScale" value="${project.scale}" class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none">
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-2">项目阶段</label>
+              <select id="editStage" class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none">
+                <option value="前期准备" ${project.stage === '前期准备' ? 'selected' : ''}>前期准备</option>
+                <option value="立项审批" ${project.stage === '立项审批' ? 'selected' : ''}>立项审批</option>
+                <option value="工程招标" ${project.stage === '工程招标' ? 'selected' : ''}>工程招标</option>
+                <option value="施工建设" ${project.stage === '施工建设' ? 'selected' : ''}>施工建设</option>
+                <option value="竣工验收" ${project.stage === '竣工验收' ? 'selected' : ''}>竣工验收</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-2">项目状态</label>
+              <select id="editStatus" class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none">
+                <option value="正常" ${project.status === '正常' ? 'selected' : ''}>正常</option>
+                <option value="暂停" ${project.status === '暂停' ? 'selected' : ''}>暂停</option>
+                <option value="延期" ${project.status === '延期' ? 'selected' : ''}>延期</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-2">预警状态</label>
+              <select id="editWarning" class="w-full px-4 py-2.5 border-2 border-gray-200 rounded-lg focus:border-teal-500 focus:outline-none">
+                <option value="正常" ${project.warning === '正常' ? 'selected' : ''}>正常</option>
+                <option value="预警" ${project.warning === '预警' ? 'selected' : ''}>预警</option>
+                <option value="告警" ${project.warning === '告警' ? 'selected' : ''}>告警</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex gap-3 pt-4 border-t">
+            <button type="submit" class="bg-teal-600 text-white px-6 py-2.5 rounded-lg hover:bg-teal-700 transition-colors">保存修改</button>
+            <button type="button" onclick="closeModal()" class="bg-gray-500 text-white px-6 py-2.5 rounded-lg hover:bg-gray-600 transition-colors">取消</button>
+          </div>
+        </form>
+      `;
+      
+      modal.classList.add('show');
+      
+      setTimeout(() => {
+        document.getElementById('editForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const pId = parseInt(document.getElementById('editId').value);
+          const p = projectData.find(x => x.id === pId);
+          if (p) {
+            p.code = document.getElementById('editCode').value;
+            p.name = document.getElementById('editName').value;
+            p.region = document.getElementById('editRegion').value;
+            p.investment = parseFloat(document.getElementById('editInvestment').value);
+            p.scale = parseFloat(document.getElementById('editScale').value);
+            p.stage = document.getElementById('editStage').value;
+            p.status = document.getElementById('editStatus').value;
+            p.warning = document.getElementById('editWarning').value;
+            currentPage = 1;
+            updatePagination();
+            renderTable(projectData);
+            closeModal();
+            alert('保存成功！');
+          }
+        });
+      }, 100);
+    }
+
+    function closeModal() {
+      document.getElementById('detailModal').classList.remove('show');
+    }
+
+    function deleteProject(id) {
+      if (confirm('确定要删除该项目吗？')) {
+        const index = projectData.findIndex(p => p.id === id);
+        if (index > -1) {
+          projectData.splice(index, 1);
+          renderTable(projectData);
+          alert('删除成功！');
+        }
+      }
+    }
+
+    document.getElementById('closeModal').addEventListener('click', closeModal);
+
+    document.getElementById('detailModal').addEventListener('click', (e) => {
+      if (e.target.id === 'detailModal') {
+        closeModal();
+      }
+    });
+
+    function goPage(page) {
+      if (page < 1 || page > totalPages) return;
+      currentPage = page;
+      renderTable(projectData);
+      updatePagination();
+      document.querySelector('.paging-info').textContent = `显示第 ${(page-1)*10+1}-${Math.min(page*10, 30)} 条`;
+    }
+
+    function updatePagination() {
+      const buttons = document.querySelectorAll('.page-btn');
+      buttons.forEach((btn, index) => {
+        if (index === 0) {
+          btn.disabled = currentPage === 1;
+        } else if (index === 4) {
+          btn.disabled = currentPage === totalPages;
+        } else {
+          const pageNum = index;
+          btn.classList.remove('bg-teal-600', 'text-white');
+          btn.classList.add('border', 'border-gray-200');
+          if (pageNum === currentPage) {
+            btn.classList.add('bg-teal-600', 'text-white');
+            btn.classList.remove('border', 'border-gray-200');
+          }
+        }
+      });
+    }
+
+    document.getElementById('searchBtn').addEventListener('click', () => {
+      const name = document.getElementById('searchName').value.toLowerCase();
+      const region = document.getElementById('searchRegion').value;
+      const stage = document.getElementById('searchStage').value;
+      
+      const filtered = projectData.filter(p => {
+        return (!name || p.name.toLowerCase().includes(name))
+          && (!region || p.region === region)
+          && (!stage || p.stage === stage);
+      });
+      
+      currentPage = 1;
+      updatePagination();
+      renderTable(filtered);
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      document.getElementById('searchName').value = '';
+      document.getElementById('searchRegion').value = '';
+      document.getElementById('searchStage').value = '';
+      currentPage = 1;
+      updatePagination();
+      renderTable(projectData);
+    });
+
+    document.getElementById('newBtn').addEventListener('click', () => {
+      alert('打开新建项目表单');
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      alert('导出Excel表格');
+    });
+
+    document.querySelectorAll('.type-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.type-tab').forEach(t => {
+          t.classList.remove('active');
+        });
+        tab.classList.add('active');
+      });
+    });
+
+    function initCharts() {
+      const indicatorsChart = echarts.init(document.getElementById('indicatorsChart'));
+      indicatorsChart.setOption({
+        tooltip: {},
+        grid: { left: '3%', right: '10%', bottom: '3%', containLabel: true },
+        xAxis: { type: 'value' },
+        yAxis: {
+          type: 'category',
+          data: ['补充耕地指标', '增减挂钩指标', '耕地质量提升', '生态修复面积']
+        },
+        series: [{
+          type: 'bar',
+          data: [
+            { value: 28.5, itemStyle: { color: '#0d9488' } },
+            { value: 35.2, itemStyle: { color: '#0891b2' } },
+            { value: 18.7, itemStyle: { color: '#059669' } },
+            { value: 42.3, itemStyle: { color: '#06b6d4' } }
+          ],
+          label: { show: true, position: 'right', formatter: '{c} 万亩' }
+        }]
+      });
+
+      const stageChart = echarts.init(document.getElementById('stageChart'));
+      stageChart.setOption({
+        tooltip: { trigger: 'item' },
+        legend: { bottom: '0' },
+        series: [{
+          type: 'pie',
+          radius: ['40%', '70%'],
+          avoidLabelOverlap: false,
+          label: { show: true, formatter: '{b}: {c}个' },
+          emphasis: {
+            label: { show: true, fontSize: 14, fontWeight: 'bold' }
+          },
+          data: [
+            { value: 18, name: '前期准备', itemStyle: { color: '#6b7280' } },
+            { value: 25, name: '立项审批', itemStyle: { color: '#3b82f6' } },
+            { value: 32, name: '工程招标', itemStyle: { color: '#8b5cf6' } },
+            { value: 45, name: '施工建设', itemStyle: { color: '#f59e0b' } },
+            { value: 22, name: '竣工验收', itemStyle: { color: '#10b981' } }
+          ]
+        }]
+      });
+
+      window.addEventListener('resize', () => {
+        indicatorsChart.resize();
+        stageChart.resize();
+      });
+    }
+
+    renderTable(projectData);
+    initCharts();
+  </script>
+</body>
+</html>
